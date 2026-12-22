@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#102b55">
+<title>LOCAPRO — Gestion de location</title>
+<style>
+:root{--navy:#102b55;--blue:#2563eb;--bg:#f3f6fb;--ink:#17243a;--muted:#718096;--line:#e4eaf2;--green:#15966b;--orange:#d97706}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Arial, sans-serif;color:var(--ink)}
+header{background:var(--navy);color:white;padding:18px 16px 20px;position:sticky;top:0;z-index:5}
+.brand{font-size:22px;font-weight:800;letter-spacing:1px}.tag{font-size:11px;color:#c7d7f2;margin-top:4px}
+main{padding:16px 14px 90px;max-width:760px;margin:auto}
+h1{font-size:21px;margin:5px 0 4px} .sub{color:var(--muted);font-size:13px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.card{background:white;border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 2px 8px #17243a08}
+.metric{font-size:24px;font-weight:800;margin-top:8px}.metric-label{font-size:12px;color:var(--muted)}
+.section{display:none}.section.active{display:block}
+nav{position:fixed;bottom:0;left:0;right:0;background:white;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 2px calc(8px + env(safe-area-inset-bottom));z-index:10}
+nav button{border:0;background:none;color:#64748b;font-size:10px;padding:5px 2px;flex:1}
+nav button b{display:block;font-size:19px;margin-bottom:3px;font-weight:400}
+nav button.active{color:var(--blue);font-weight:bold}
+.panel{background:white;border:1px solid var(--line);border-radius:14px;padding:15px;margin:12px 0}
+.panel h2{font-size:16px;margin:0 0 12px}
+button.primary{background:var(--blue);color:white;border:0;border-radius:10px;padding:11px 14px;font-weight:700}
+button.secondary{background:#edf3ff;color:var(--blue);border:0;border-radius:9px;padding:9px 12px;font-weight:700}
+input,select{width:100%;padding:11px;border:1px solid #d7e0ec;border-radius:9px;margin:5px 0 11px;font-size:14px;background:white}
+label{font-size:12px;color:#536176;font-weight:700}
+.formrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.item{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);font-size:13px}
+.item:last-child{border-bottom:0}.stock-table{width:100%;border-collapse:collapse;margin-top:10px;font-size:12px}.stock-table th,.stock-table td{text-align:left;padding:10px 6px;border-bottom:1px solid var(--line)}.stock-table th{color:var(--muted);font-weight:700;background:#f7f9fd}.stock-table td.num{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.stock-table .available{color:var(--green)}.stock-table .none{color:#b45309}.muted{color:var(--muted);font-size:12px}
+.pill{font-size:10px;background:#e8f7f1;color:#08794f;padding:4px 7px;border-radius:20px;white-space:nowrap}
+.empty{color:var(--muted);font-size:13px;padding:12px 0}
+.clickable{cursor:pointer}.clickable:active{background:#f2f6ff}.stock-number{font-weight:800;color:var(--navy);font-size:14px}.detail-line{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}.notice{background:#fff7e8;border:1px solid #f5dfb6;color:#80520a;padding:12px;border-radius:10px;font-size:12px;line-height:1.5;margin-top:14px}
+@media(min-width:600px){.grid{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<header><div class="brand">LOCAPRO</div><div class="tag">Gérez vos locations. Maîtrisez votre matériel.</div></header>
+<main>
+<section id="dashboard" class="section active">
+<h1>Tableau de bord</h1><div class="sub">Vue générale de votre activité</div>
+<div class="grid">
+<div class="card"><div class="metric-label">Articles en stock</div><div class="metric" id="mStock">0</div></div>
+<div class="card"><div class="metric-label">Clients</div><div class="metric" id="mClients">0</div></div>
+<div class="card"><div class="metric-label">Réservations</div><div class="metric" id="mReservations">0</div></div>
+<div class="card"><div class="metric-label">Paiements enregistrés</div><div class="metric" id="mPayments">0 F</div></div>
+</div>
+<div class="panel"><h2>État détaillé du stock</h2><div class="muted">Le stock total reste inchangé. Les réservations qui couvrent la date choisie sont déduites pour afficher la quantité encore disponible.</div><label for="dashboardDate">Voir les disponibilités au :</label><input id="dashboardDate" type="date" onchange="render()"><div id="dashboardStock" class="empty">Aucun article dans l’inventaire.</div></div>
+<div class="panel"><h2>Dernières réservations</h2><div id="recent" class="empty">Aucune réservation pour le moment.</div></div>
+<div class="notice">Prototype LOCAPRO : les informations saisies sont enregistrées dans le stockage local de ce navigateur. Ne saisis pas encore de données confidentielles ou réelles de clients.</div>
+</section>
+<section id="inventory" class="section">
+<h1>Mon inventaire</h1><div class="sub">Ajoute et suis ton matériel de location.</div>
+<div class="panel"><h2>Ajouter un article</h2>
+<label>Nom de l'article</label><input id="itemName" placeholder="Ex. : Chaise plastique">
+<div class="formrow"><div><label>Quantité</label><input id="itemQty" type="number" min="1" value="1"></div><div><label>Prix / jour (FCFA)</label><input id="itemPrice" type="number" min="0" placeholder="500"></div></div>
+<button class="primary" onclick="addItem()">Ajouter à l'inventaire</button></div>
+<div class="panel"><h2>Articles enregistrés</h2><div id="inventoryList" class="empty">Aucun article enregistré.</div></div>
+</section>
+<section id="clients" class="section">
+<h1>Mes clients</h1><div class="sub">Conserve les coordonnées de tes clients.</div>
+<div class="panel"><h2>Ajouter un client</h2><label>Nom du client</label><input id="clientName" placeholder="Nom et prénom / entreprise"><label>Téléphone</label><input id="clientPhone" type="tel" placeholder="07 00 00 00 00"><button class="primary" onclick="addClient()">Enregistrer le client</button></div>
+<div class="panel"><h2>Liste des clients</h2><div id="clientList" class="empty">Aucun client enregistré.</div></div>
+</section>
+<section id="bookings" class="section">
+<h1>Réservations</h1><div class="sub">Enregistre les demandes de location.</div>
+<div class="panel"><h2>Nouvelle réservation</h2><label>Client</label><select id="bookingClient"><option value="">Choisir un client</option></select><div id="bookingLines"></div><button class="secondary" type="button" onclick="addBookingLine()">+ Ajouter un autre article</button>
+<div class="formrow"><div><label>Date de début</label><input id="startDate" type="date" onchange="updateEstimate()"></div><div><label>Date de retour</label><input id="endDate" type="date" onchange="updateEstimate()"></div></div>
+<div class="panel" style="background:#f7f9fd;margin:8px 0"><div class="muted">Montant estimé de la réservation</div><div class="metric" id="bookingEstimate">0 F CFA</div><div class="muted" id="bookingDays">Sélectionne les articles et les dates.</div></div>
+<button class="primary" onclick="addBooking()">Créer la réservation</button></div>
+<div class="panel"><h2>Historique des réservations</h2><div class="muted">Appuie sur une réservation pour voir le détail et enregistrer un paiement.</div><div id="bookingList" class="empty">Aucune réservation.</div></div>
+<div class="panel" id="bookingDetail" style="display:none"><h2>Détail de la réservation</h2><div id="bookingDetailContent"></div></div>
+</section>
+<section id="payments" class="section">
+<h1>Paiements</h1><div class="sub">Note les sommes reçues (saisie manuelle).</div>
+<div class="panel"><h2>Enregistrer un paiement</h2><div class="muted">Tu peux aussi ouvrir une réservation dans son historique pour payer directement cette demande.</div><label>Client</label><select id="paymentClient"><option value="">Choisir un client</option></select><label>Montant reçu (FCFA)</label><input id="paymentAmount" type="number" min="1" placeholder="10000"><label>Mode de paiement</label><select id="paymentMode"><option>Espèces</option><option>Orange Money</option><option>MTN Money</option><option>Moov Money</option><option>Wave</option><option>Virement</option></select><button class="primary" onclick="addPayment()">Enregistrer le paiement</button></div>
+<div class="panel"><h2>Historique des paiements</h2><div id="paymentList" class="empty">Aucun paiement.</div></div>
+</section>
+</main>
+<nav>
+<button class="active" onclick="show('dashboard',this)"><b>⌂</b>Accueil</button>
+<button onclick="show('inventory',this)"><b>▦</b>Stock</button>
+<button onclick="show('clients',this)"><b>♙</b>Clients</button>
+<button onclick="show('bookings',this)"><b>▣</b>Locations</button>
+<button onclick="show('payments',this)"><b>₣</b>Paiements</button>
+</nav>
+<script>
+const get=(k)=>JSON.parse(localStorage.getItem('locapro_'+k)||'[]');
+const put=(k,v)=>localStorage.setItem('locapro_'+k,JSON.stringify(v));
+let selectedBookingId=null, bookingLineCount=0;
+function show(id,btn){document.querySelectorAll('.section').forEach(x=>x.classList.remove('active'));document.getElementById(id).classList.add('active');document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));btn.classList.add('active');render();}
+function money(n){return (Number(n)||0).toLocaleString('fr-FR')+' F CFA';}
+function addItem(){let n=itemName.value.trim(),q=+itemQty.value,p=+itemPrice.value;if(!n||q<1||p<0){alert('Renseigne le nom, une quantité et un prix valides.');return;}let a=get('items');a.push({id:Date.now(),name:n,qty:q,damagedQty:0,price:p});put('items',a);itemName.value='';itemQty.value=1;itemPrice.value='';render();alert('Article ajouté.');}
+
+function adjustStock(id,kind){
+ let items=get('items'),item=items.find(x=>x.id===id);if(!item)return;
+ item.damagedQty=Number(item.damagedQty)||0;
+ if(kind==='damage'){
+  let n=Number(prompt(`Combien de ${item.name} sont cassées ou inutilisables ?
+Stock utilisable actuel : ${item.qty}`, '1'));
+  if(!Number.isInteger(n)||n<=0||n>item.qty){alert('Quantité invalide.');return;}
+  if(!confirm(`Confirmer : retirer ${n} ${item.name} du stock utilisable et les déclarer endommagés ?`))return;
+  item.qty-=n;item.damagedQty+=n;
+ }else{
+  let n=Number(prompt(`Combien de ${item.name} veux-tu ajouter au stock utilisable ?`, '1'));
+  if(!Number.isInteger(n)||n<=0){alert('Saisis une quantité entière supérieure à zéro.');return;}
+  item.qty+=n;
+ }
+ put('items',items);render();alert('Stock mis à jour.');
+}
+function editItem(id){let items=get('items'),item=items.find(x=>x.id===id);if(!item)return;
+ let name=prompt('Nom de l’article :',item.name);if(name===null)return;name=name.trim();if(!name){alert('Le nom ne peut pas être vide.');return;}
+ let price=Number(prompt('Prix de location par jour (FCFA) :',String(item.price)));if(!Number.isFinite(price)||price<0){alert('Prix invalide.');return;}
+ item.name=name;item.price=price;put('items',items);render();alert('Article modifié.');
+}
+function deleteItem(id){let items=get('items'),item=items.find(x=>x.id===id);if(!item)return;
+ let used=get('bookings').some(b=>(b.lines||[]).some(l=>l.itemId===id)||(b.itemId===id));
+ if(used){alert('Suppression impossible : cet article apparaît dans une réservation. Tu peux le conserver avec un stock à zéro ou le renommer.');return;}
+ if(!confirm(`Supprimer définitivement « ${item.name} » de l’inventaire ?`))return;
+ put('items',items.filter(x=>x.id!==id));render();
+}
+
+function addClient(){let n=clientName.value.trim(),p=clientPhone.value.trim();if(!n){alert('Renseigne le nom du client.');return;}let a=get('clients');a.push({id:Date.now(),name:n,phone:p});put('clients',a);clientName.value='';clientPhone.value='';render();alert('Client enregistré.');}
+function addBookingLine(){let id='line_'+(++bookingLineCount);let wrap=document.createElement('div');wrap.className='panel';wrap.id=id;wrap.style.margin='9px 0';wrap.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:13px">Article à louer</b><button class="secondary" type="button" onclick="removeBookingLine('${id}')">Retirer</button></div><label>Article</label><select class="line-item" onchange="updateEstimate()"><option value="">Choisir un article</option></select><div class="formrow"><div><label>Quantité</label><input class="line-qty" type="number" min="1" value="1" oninput="updateEstimate()"></div><div><label>Prix / jour (FCFA)</label><input class="line-price" type="number" min="0" value="0" oninput="updateEstimate()" readonly></div></div><div class="muted line-stock"></div>`;bookingLines.appendChild(wrap);refreshLineOptions(wrap);updateEstimate();}
+function removeBookingLine(id){document.getElementById(id)?.remove();updateEstimate();}
+function refreshLineOptions(wrap){let sel=wrap.querySelector('.line-item'),items=get('items');sel.innerHTML='<option value="">Choisir un article</option>'+items.map(x=>`<option value="${x.id}">${esc(x.name)} — stock : ${x.qty}</option>`).join('');}
+function daysBetween(s,e){if(!s||!e)return 0;let d=(new Date(e+'T00:00:00')-new Date(s+'T00:00:00'))/86400000;return d>=0?d+1:0;}
+function datesOverlap(aStart,aEnd,bStart,bEnd){return !!(aStart&&aEnd&&bStart&&bEnd&&aStart<=bEnd&&bStart<=aEnd);}
+function reservedQty(itemId,start,end,excludeId=null){return get('bookings').filter(b=>b.id!==excludeId&&b.status!=='Annulée'&&datesOverlap(start,end,b.start,b.end)).reduce((sum,b)=>sum+(b.lines||((b.itemId)?[{itemId:b.itemId,qty:b.qty}]:[])).filter(l=>l.itemId===itemId).reduce((n,l)=>n+(Number(l.qty)||0),0),0);}
+function availableQty(itemId,start,end){let item=get('items').find(x=>x.id===itemId);return item?Math.max(0,item.qty-reservedQty(itemId,start,end)):0;}
+function updateEstimate(){let days=daysBetween(startDate.value,endDate.value),total=0,valid=true,used={};document.querySelectorAll('#bookingLines .panel').forEach(w=>{let item=get('items').find(x=>x.id===+w.querySelector('.line-item').value),q=+w.querySelector('.line-qty').value||0;w.querySelector('.line-price').value=item?item.price:0;if(item){used[item.id]=(used[item.id]||0)+q;let available=availableQty(item.id,startDate.value,endDate.value);w.querySelector('.line-stock').textContent=`Stock total : ${item.qty} · Déjà réservé sur ces dates : ${reservedQty(item.id,startDate.value,endDate.value)} · Disponible : ${available} · Sous-total : ${money(item.price*q*days)}`;total+=item.price*q*days;}else{w.querySelector('.line-stock').textContent='Choisis les dates et un article pour voir le stock disponible.';}});Object.entries(used).forEach(([id,q])=>{if(q>availableQty(+id,startDate.value,endDate.value))valid=false;});if(!days)valid=false;bookingEstimate.textContent=money(total);bookingDays.textContent=days?`${days} jour(s) de location${valid?' · Quantités disponibles.':' · Stock insuffisant ou dates invalides.'}`:'Sélectionne des dates valides.';return {days,total,valid};}
+function addBooking(){let c=+bookingClient.value,cl=get('clients').find(x=>x.id===c),s=startDate.value,e=endDate.value,estimate=updateEstimate(),lines=[];document.querySelectorAll('#bookingLines .panel').forEach(w=>{let item=get('items').find(x=>x.id===+w.querySelector('.line-item').value),q=+w.querySelector('.line-qty').value;if(item&&q>0){let existing=lines.find(x=>x.itemId===item.id);if(existing){existing.qty+=q;existing.subtotal+=item.price*q*estimate.days;}else lines.push({itemId:item.id,item:item.name,qty:q,unitPrice:item.price,subtotal:item.price*q*estimate.days});}});if(!cl||!s||!e||!estimate.days||!lines.length||!estimate.valid){alert('Vérifie le client, les dates, les articles et les quantités.');return;}let a=get('bookings');a.push({id:Date.now(),clientId:cl.id,client:cl.name,lines,start:s,end:e,days:estimate.days,total:estimate.total,status:'Demandée',createdAt:new Date().toISOString()});put('bookings',a);render();alert('Réservation enregistrée avec '+lines.length+' article(s).');}
+function bookingTotal(b){if(Number.isFinite(Number(b.total)))return Number(b.total);let days=b.days||daysBetween(b.start,b.end);return (b.qty||0)*(get('items').find(i=>i.name===b.item)?.price||0)*days;}
+function bookingPaid(b){return get('payments').filter(p=>p.bookingId===b.id).reduce((s,p)=>s+p.amount,0);}
+function openBooking(id){selectedBookingId=id;let b=get('bookings').find(x=>x.id===id);if(!b)return;let paid=bookingPaid(b),total=bookingTotal(b),balance=Math.max(0,total-paid);bookingDetail.style.display='block';bookingDetailContent.innerHTML=`<div><b>${esc(b.client)}</b><div class="muted">${b.start} → ${b.end} · ${b.days||daysBetween(b.start,b.end)} jour(s)</div></div><h3 style="font-size:14px">Articles réservés</h3>${(b.lines||[{item:b.item,qty:b.qty,unitPrice:0,subtotal:b.total}]).map(x=>`<div class="detail-line"><span>${esc(x.item)} × ${x.qty}<br><span class="muted">${money(x.unitPrice)} / jour</span></span><b>${money(x.subtotal)}</b></div>`).join('')}<div class="detail-line"><span>Montant total</span><b>${money(bookingTotal(b))}</b></div><div class="detail-line"><span>Déjà payé</span><b>${money(paid)}</b></div><div class="detail-line"><span>Reste à payer</span><b style="color:${balance?'#b45309':'#08794f'}">${money(balance)}</b></div>${balance>0?`<h3 style="font-size:14px;margin-top:16px">Encaisser un paiement</h3><label>Montant reçu (FCFA)</label><input id="directPaymentAmount" type="number" min="1" max="${balance}" placeholder="Saisir le montant de l’acompte"><label>Mode de paiement</label><select id="directPaymentMode"><option>Espèces</option><option>Orange Money</option><option>MTN Money</option><option>Moov Money</option><option>Wave</option><option>Virement</option></select><div class="formrow"><button class="secondary" onclick="payBooking(${b.id},'acompte')">Enregistrer l’acompte</button><button class="primary" onclick="payBooking(${b.id},'solde')">Encaisser le solde</button></div><div class="muted" style="margin-top:8px">Le bouton « Encaisser le solde » règle exactement le montant restant. L’acompte peut être partiel.</div>`:`<div class="pill" style="display:inline-block;margin-top:12px">Commande entièrement payée</div><div class="panel" style="background:#f0faf5;margin-top:12px"><b>Facture finale disponible</b><div class="muted" style="margin:6px 0 10px">La réservation est intégralement réglée. Tu peux imprimer la facture pour l'enregistrer en PDF, ou partager son récapitulatif.</div><button class="primary" onclick="generateInvoice(${b.id})">Générer / télécharger la facture PDF</button> <button class="secondary" style="margin-top:8px" onclick="shareInvoice(${b.id})">Partager la facture</button></div>`}`;bookingDetail.scrollIntoView({behavior:'smooth',block:'start'});} 
+function invoiceData(b){let paid=bookingPaid(b),total=bookingTotal(b);if(paid<total)return null;let bookings=get('bookings');let current=bookings.find(x=>x.id===b.id);if(!current.invoiceNo){current.invoiceNo='LOC-'+new Date().getFullYear()+'-'+String(b.id).slice(-6);put('bookings',bookings);}return {no:current.invoiceNo,paid,total};}
+function invoiceMarkup(b){let data=invoiceData(b);if(!data){alert('La facture finale sera disponible après paiement intégral.');return '';}let lines=b.lines||[{item:b.item,qty:b.qty,unitPrice:0,subtotal:b.total}];let payments=get('payments').filter(p=>p.bookingId===b.id);let rows=lines.map(x=>`<tr><td>${esc(x.item)}</td><td>${x.qty}</td><td>${money(x.unitPrice)} / jour</td><td>${money(x.subtotal)}</td></tr>`).join('');let history=payments.map(x=>`<li>${esc(x.date)} — ${esc(x.type||'Paiement')} — ${esc(x.mode)} : ${money(x.amount)}</li>`).join('');return `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Facture ${data.no}</title><style>body{font-family:Arial,sans-serif;color:#17243a;margin:0;padding:24px;background:#f4f6fa}.sheet{max-width:760px;margin:auto;background:white;padding:28px;border-radius:12px}.top{display:flex;justify-content:space-between;gap:20px;border-bottom:3px solid #102b55;padding-bottom:18px}.brand{font-size:25px;font-weight:800;color:#102b55}.muted{color:#64748b;font-size:13px}h2{font-size:18px}table{width:100%;border-collapse:collapse;margin:20px 0}th,td{text-align:left;padding:11px 7px;border-bottom:1px solid #e2e8f0;font-size:13px}th{background:#f1f5f9}.total{text-align:right;font-size:20px;font-weight:bold;margin-top:20px}.paid{color:#08794f;font-weight:bold;border:1px solid #b7e4cf;padding:9px;border-radius:8px;display:inline-block}.actions{display:flex;gap:10px;margin:18px auto;max-width:760px}.actions button{border:0;border-radius:8px;padding:12px;background:#2563eb;color:white;font-weight:bold}@media print{body{background:white;padding:0}.sheet{box-shadow:none;padding:0}.actions{display:none}}</style></head><body><div class="actions"><button onclick="window.print()">Imprimer / Enregistrer en PDF</button><button onclick="if(navigator.share)navigator.share({title:'Facture ${data.no}',text:document.getElementById('invoiceText').innerText});else alert('Utilise le menu Partager de ton navigateur.')">Partager le récapitulatif</button></div><main class="sheet"><div class="top"><div><div class="brand">LOCAPRO</div><div class="muted">Facture émise par : Votre entreprise<br>Coordonnées à compléter dans les paramètres de l'entreprise.</div></div><div><h2>FACTURE</h2><b>${data.no}</b><div class="muted">Émise le ${new Date().toLocaleDateString('fr-FR')}</div></div></div><section id="invoiceText"><h2>Client</h2><b>${esc(b.client)}</b><div class="muted">${esc(get('clients').find(c=>c.id===b.clientId)?.phone||'Téléphone non renseigné')}</div><p class="muted">Période de location : ${esc(b.start)} au ${esc(b.end)} (${b.days||daysBetween(b.start,b.end)} jour(s))</p><h2>Détail de la commande</h2><table><thead><tr><th>Article</th><th>Qté</th><th>Tarif</th><th>Montant</th></tr></thead><tbody>${rows}</tbody></table><p class="total">Total : ${money(data.total)}</p><p>Montant encaissé : <b>${money(data.paid)}</b></p><p class="paid">ENTIÈREMENT PAYÉE</p><h2>Historique des règlements</h2><ul>${history}</ul><p class="muted">Merci pour votre confiance.</p></section></main></body></html>`;}
+function generateInvoice(id){let b=get('bookings').find(x=>x.id===id);if(!b)return;let html=invoiceMarkup(b);if(!html)return;let w=window.open('','_blank');if(!w){alert('Autorise les fenêtres pop-up pour LOCAPRO, puis réessaie.');return;}w.document.open();w.document.write(html);w.document.close();}
+async function shareInvoice(id){let b=get('bookings').find(x=>x.id===id);if(!b)return;let data=invoiceData(b);if(!data){alert('La facture finale sera disponible après paiement intégral.');return;}let lines=(b.lines||[]).map(x=>`• ${x.item} × ${x.qty} : ${money(x.subtotal)}`).join('\n');let text=`FACTURE ${data.no} — LOCAPRO\nClient : ${b.client}\nLocation : ${b.start} au ${b.end}\n${lines}\nTotal : ${money(data.total)}\nPayé : ${money(data.paid)}\nStatut : ENTIÈREMENT PAYÉE`;if(navigator.share){try{await navigator.share({title:'Facture '+data.no,text});}catch(e){if(e.name!=='AbortError')alert('Le partage n’a pas pu être lancé.');}}else{try{await navigator.clipboard.writeText(text);alert('Récapitulatif copié. Tu peux le coller dans WhatsApp.');}catch(e){alert(text);}}}
+function payBooking(id,type){let b=get('bookings').find(x=>x.id===id);if(!b)return;let remaining=Math.max(0,bookingTotal(b)-bookingPaid(b));let amount=type==='solde'?remaining:+document.getElementById('directPaymentAmount').value;if(amount<=0||amount>remaining){alert('Le montant doit être supérieur à zéro et ne pas dépasser le solde restant.');return;}let a=get('payments');a.push({id:Date.now(),bookingId:b.id,clientId:b.clientId,client:b.client,amount,mode:directPaymentMode.value,type:type==='solde'?'Solde final':'Acompte',date:new Date().toLocaleDateString('fr-FR')});put('payments',a);render();openBooking(id);alert(type==='solde'?'Solde final encaissé : commande réglée.':'Acompte enregistré.');}
+function addPayment(){let c=+paymentClient.value,cl=get('clients').find(x=>x.id===c),amount=+paymentAmount.value;if(!cl||amount<=0){alert('Choisis un client et un montant valide.');return;}let a=get('payments');a.push({id:Date.now(),client:cl.name,clientId:cl.id,amount,mode:paymentMode.value,date:new Date().toLocaleDateString('fr-FR')});put('payments',a);paymentAmount.value='';render();alert('Paiement enregistré. Ce paiement général n’est pas rattaché à une réservation précise.');}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function render(){let items=get('items'),clients=get('clients'),bookings=get('bookings'),payments=get('payments');mStock.textContent=items.reduce((s,x)=>s+x.qty,0);mClients.textContent=clients.length;mReservations.textContent=bookings.length;mPayments.textContent=money(payments.reduce((s,x)=>s+x.amount,0));
+let chosenDate=dashboardDate.value||new Date().toISOString().slice(0,10);if(!dashboardDate.value)dashboardDate.value=chosenDate;
+if(items.length){let rows=items.map(x=>{let reserved=reservedQty(x.id,chosenDate,chosenDate),available=Math.max(0,x.qty-reserved);return `<tr><td><b>${esc(x.name)}</b></td><td class="num">${x.qty}</td><td class="num">${Number(x.damagedQty)||0}</td><td class="num">${reserved}</td><td class="num available ${available===0?'none':''}">${available}</td></tr>`}).join('');dashboardStock.innerHTML=`<div class="muted" style="margin-top:10px">Date sélectionnée : <b>${chosenDate}</b></div><table class="stock-table"><thead><tr><th>Article</th><th style="text-align:right">Utilisable</th><th style="text-align:right">Cassé</th><th style="text-align:right">Réservé</th><th style="text-align:right">Disponible</th></tr></thead><tbody>${rows}</tbody></table><div class="muted" style="margin-top:9px">« Réservé » correspond aux quantités engagées pour cette date, pas à une sortie physique définitive.</div>`;}else{dashboardStock.innerHTML='<div class="empty">Aucun article dans l’inventaire. Ajoute d’abord des articles dans l’onglet Stock.</div>';}
+inventoryList.innerHTML=items.length?items.map(x=>{x.damagedQty=Number(x.damagedQty)||0;return `<div class="item" style="display:block"><div style="display:flex;justify-content:space-between;gap:10px"><span><b>${esc(x.name)}</b><br><span class="muted">${money(x.price)} / jour</span></span><span style="text-align:right"><span class="stock-number">${x.qty} utilisables</span><br><span class="muted">${x.damagedQty} endommagé(s)</span></span></div><div class="muted" style="margin:7px 0">${reservedQty(x.id,chosenDate,chosenDate)} réservé · ${availableQty(x.id,chosenDate,chosenDate)} disponible le ${chosenDate}</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="secondary" onclick="adjustStock(${x.id},'add')">+ Ajouter</button><button class="secondary" onclick="adjustStock(${x.id},'damage')">Déclarer cassé</button><button class="secondary" onclick="editItem(${x.id})">Modifier</button><button class="secondary" onclick="deleteItem(${x.id})">Supprimer</button></div></div>`}).join(''):'<div class="empty">Aucun article enregistré.</div>';
+clientList.innerHTML=clients.length?clients.map(x=>`<div class="item"><span><b>${esc(x.name)}</b><br><span class="muted">${esc(x.phone||'Téléphone non renseigné')}</span></span><span class="pill">Client</span></div>`).join(''):'<div class="empty">Aucun client enregistré.</div>';
+bookingClient.innerHTML='<option value="">Choisir un client</option>'+clients.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');paymentClient.innerHTML='<option value="">Choisir un client</option>'+clients.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
+bookingList.innerHTML=bookings.length?bookings.slice().reverse().map(b=>{let paid=bookingPaid(b),count=(b.lines||[]).length||1;return `<div class="item clickable" role="button" onclick="openBooking(${b.id})"><span><b>${esc(b.client)}</b><br><span class="muted">${count} article(s) · ${b.start} → ${b.end}</span><br><b>${money(bookingTotal(b))}</b> <span class="muted">· Reste ${money(Math.max(0,bookingTotal(b)-paid))}</span></span><span class="pill">Voir / payer ›</span></div>`}).join(''):'<div class="empty">Aucune réservation.</div>';
+paymentList.innerHTML=payments.length?payments.slice().reverse().map(x=>`<div class="item"><span><b>${esc(x.client)}</b><br><span class="muted">${esc(x.type||'Paiement')} · ${esc(x.mode)} · ${x.date}${x.bookingId?' · Réservation #'+x.bookingId:''}</span></span><b>${money(x.amount)}</b></div>`).join(''):'<div class="empty">Aucun paiement.</div>';
+recent.innerHTML=bookings.length?bookings.slice(-3).reverse().map(x=>`<div class="item clickable" onclick="showBookingFromDashboard(${x.id})"><span><b>${esc(x.client)}</b><br><span class="muted">${(x.lines||[]).length} article(s) · ${x.start}</span></span><b>${money(bookingTotal(x))}</b></div>`).join(''):'<div class="empty">Aucune réservation pour le moment.</div>';
+}
+function showBookingFromDashboard(id){let btn=document.querySelector('nav button:nth-child(4)');show('bookings',btn);openBooking(id);}
+render();if(!document.querySelector('#bookingLines .panel'))addBookingLine();
+</script>
+</body>
+</html>
